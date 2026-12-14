@@ -69,7 +69,7 @@ For local development with that remote endpoint, use the same environment variab
 
 ## Data and cost behavior
 
-The shared service uses the approved keyless Yahoo feed. It has a fixed symbol allowlist, a one-hour cache **per warm execution environment**, and an in-process single-flight lock. Cold starts and concurrent environments each have their own cache. Cache response headers are not an API Gateway cache and do not prevent Lambda invocation charges. STRE still has no verified automatic feed mapping; missing data is explicit.
+The shared service uses the approved keyless Yahoo feed. Preferred regression windows use provider dividend-adjusted closes by default; `priceWindows` supplies their price-only comparison and `returnBasis` identifies the default basis. BTC and common shares remain price-only. Missing preferred adjusted history does not fall back to price returns. It has a fixed symbol allowlist, a one-hour cache **per warm execution environment**, and an in-process single-flight lock. Cold starts and concurrent environments each have their own cache. Cache response headers are not an API Gateway cache and do not prevent Lambda invocation charges. STRE still has no verified automatic feed mapping; missing data is explicit.
 
 This optional live backend does not replace the default Azure static-snapshot deployment. Lambda, API Gateway, logs and related services can have usage charges; this folder provides no account-wide hard spending cap. No AWS resources have been deployed or modified.
 

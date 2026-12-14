@@ -13,8 +13,9 @@ The frontend runs on **Vue 3 and Vite**. The primary backend uses **C# / .NET 10
 - **Linked dollar inputs:** edit one holding and update equivalent amounts across the other securities.
 - **BTC sensitivity estimates:** compare 30-, 90- and 180-calendar-day regression betas.
 - **Fit statistics:** inspect R², standard error, observation counts and actual sample dates.
+- **Dividend-aware preferred regression:** use provider dividend-adjusted returns by default and switch to price-only returns for comparison.
 - **Preferred-share coverage:** view Strategy and Strive preferreds alongside common shares.
-- **Scenario analysis:** estimate price P&L for a hypothetical BTC move.
+- **Scenario analysis:** estimate BTC-linked P&L for a hypothetical BTC move.
 - **Manual beta overrides:** explore assumptions or supply a beta when history is unavailable.
 - **Capital Structure Lab:** estimate common-share NAV amplification using BTC assets, cash, debt and all preferred liquidation claims.
 - **Explicit data states:** unavailable estimates stay unavailable; synthetic values appear only when you select **Explore demo**.
@@ -37,9 +38,11 @@ flowchart LR
     Browser[Vue dashboard] -->|GET /api/market| API[Managed Azure Function]
     API --> Cache[One-hour instance cache]
     Cache --> Provider[Yahoo Finance daily history]
-    API -->|Prices, betas and fit statistics| Browser
+    API -->|Prices, return bases, betas and fit statistics| Browser
     Browser --> Calculator[Linked dollar calculations in browser]
 ```
+
+The API supplies `windows` for the default return basis, `priceWindows` for each preferred’s price-only comparison, and `returnBasis` to label the calculation. All lookbacks share the same fetched history.
 
 The page requests market data on load and provides a manual reload button. Editing holding amounts recalculates values in the browser without making another API request.
 
@@ -52,7 +55,11 @@ Equivalent holding amount    = target BTC dollar exposure ÷ security beta
 
 For example, **assuming** a security has a beta of 2.00, a $500 holding has approximately the same modeled BTC directional sensitivity as $1,000 held directly in BTC. This example is illustrative, not a current market estimate.
 
-Beta is estimated from simple daily percentage returns using an OLS regression with an intercept. The calculation requires at least 20 paired returns. Available dates are matched before calculating returns, so a Friday-to-Monday equity return is paired with the same BTC interval. Gaps longer than seven days are omitted.
+Beta is estimated from simple daily percentage returns using an OLS regression with an intercept. For preferred securities, the default return is `adjustedClose[t] / adjustedClose[t−1] − 1`, using Yahoo’s dividend- and split-adjusted series. Select **Preferred returns → Price only** to compare with `close[t] / close[t−1] − 1`. BTC and common shares continue to use price returns. The calculation requires at least 20 paired returns. Available dates are matched before calculating returns, so a Friday-to-Monday equity return is paired with the same BTC interval. Gaps longer than seven days are omitted.
+
+Dividend adjustments follow the provider’s ex-dividend-date convention. This is a dividend-inclusive total-return proxy, not a payment-date cash ledger or an exact calculation of cash held versus dividends reinvested. No dividend cash is added again to an adjusted return. The latest close displayed in the table remains the unadjusted-for-dividends trading close.
+
+Steady income can change the regression intercept without increasing its BTC slope; dividend yield is not added to beta. If an adjusted observation needed by a preferred regression window is missing or invalid, that window is unavailable. The price-only comparison can still work independently.
 
 Missing, negative and small betas (≤0.05) do not produce an enabled positive-dollar equivalent. Amounts are displayed to the nearest cent, so rounding can slightly change exposure when a value is re-entered.
 
@@ -152,7 +159,7 @@ dotnet run --project tests/Analytics.Tests.csproj
 dotnet build api/Exposure.Api.csproj
 ```
 
-The checks cover linked dollar equivalence, unsupported betas, preferred claims, weekend alignment, known regression slopes, fit statistics, JSON field naming and missing history. First-time package restore requires access to npm and NuGet.
+The checks cover linked dollar equivalence, unsupported betas, preferred claims, weekend alignment, known price/dividend-adjusted regression slopes, constant-income intercepts, missing adjusted history, provider parsing, fit statistics and JSON field naming. First-time package restore requires access to npm and NuGet.
 
 The frontend build writes static assets to `web/dist/`. The deployment workflow separately publishes the .NET API and uploads both outputs to Azure.
 
@@ -199,10 +206,10 @@ Lambda shares the provider and calculations at compile time without depending on
 - The unofficial Yahoo Finance chart endpoint can rate-limit, block requests or omit listings. It provides no availability or redistribution guarantee; public or commercial use requires reviewing data rights and choosing an appropriately licensed provider.
 - The backend requests one year of completed daily history for a fixed symbol allowlist. Current-day bars are excluded, and currency, issuer identity and price checks reject unsuitable data.
 - Each backend instance has its own one-hour cache. Cold starts and additional instances fetch their own batches. The browser does not poll automatically.
-- Returns use provider close prices as supplied, generally split-adjusted, and exclude cash dividends. Dividend yield and BTC asset coverage are different from price sensitivity to BTC.
+- Preferred regressions use provider dividend-adjusted closes by default; their price-only comparison and BTC/common-share regressions exclude cash dividends. Missing preferred adjustment history is explicit. See [Yahoo’s adjustment methodology](https://help.yahoo.com/kb/SLN28256.html). Dividend yield and BTC asset coverage are different from BTC regression sensitivity.
 - Equity and BTC daily closes are not synchronized. Corporate actions, ASST's business changes, short trading histories and illiquidity can distort estimates. Check the displayed dates and sample sizes.
 - R² and conventional standard error describe the historical fit; they do not establish future performance or a robust confidence guarantee.
-- Scenario P&L is a linear BTC-only estimate. It excludes dividends, residual returns, fees, taxes and slippage. The capital-structure model also omits changing claims, dilution, conversion and market premiums.
+- Scenario P&L is a linear BTC-only estimate using the selected beta. Preferred beta incorporates dividend adjustments when selected, but the scenario does not project future dividend cash or add another dividend payment. It excludes the regression intercept, residual returns, fees, taxes and slippage. The capital-structure model also omits changing claims, dilution, conversion and market premiums.
 
 ## References
 

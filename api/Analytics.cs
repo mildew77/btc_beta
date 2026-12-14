@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 namespace Exposure;
-public record Price(DateOnly Date, double Close);
+public record Price(DateOnly Date, double Close, double? AdjustedClose = null);
 public record Fit(
     [property: JsonPropertyName("beta")] double Beta,
     [property: JsonPropertyName("rSquared")] double RSquared,
@@ -10,7 +10,7 @@ public record Fit(
     [property: JsonPropertyName("end")] string End);
 public static class Analytics
 {
-    public static Fit? Regress(IReadOnlyList<Price> asset, IReadOnlyList<Price> btc, int days)
+    public static Fit? Regress(IReadOnlyList<Price> asset, IReadOnlyList<Price> btc, int days, bool includeDividends = false)
     {
         if (asset.Count == 0 || btc.Count == 0) return null;
         var benchmark = btc.ToDictionary(p => p.Date, p => p.Close);
@@ -25,7 +25,13 @@ public static class Analytics
             var a = common[i - 1]; var b = common[i];
             if (b.Date < cutoff || b.Date.DayNumber - a.Date.DayNumber > 7) continue;
             var x = benchmark[b.Date] / benchmark[a.Date] - 1;
-            var y = b.Close / a.Close - 1;
+            // Adjusted closes encode provider dividend/split adjustments. Never add cash again.
+            // A missing adjusted bar invalidates this window rather than reverting to price returns.
+            var previous = includeDividends ? a.AdjustedClose : a.Close;
+            var current = includeDividends ? b.AdjustedClose : b.Close;
+            if (previous is null || current is null || !double.IsFinite(previous.Value) ||
+                !double.IsFinite(current.Value) || previous <= 0 || current <= 0) return null;
+            var y = current.Value / previous.Value - 1;
             if (!double.IsFinite(x) || !double.IsFinite(y)) continue;
             pairs.Add((x, y)); start ??= a.Date; finish = b.Date;
         }
