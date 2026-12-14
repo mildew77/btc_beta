@@ -1,6 +1,6 @@
 # Deploy Vue and .NET Functions together on Azure
 
-The current `.github/workflows/deploy.yml` builds Vue, publishes `api/Exposure.Api.csproj`, and deploys both to **one Azure Static Web App**, using its managed Functions integration. The browser calls `/api/market` on the same hostname. No separate Function App is needed. The AWS backend is not used by this deployment.
+The current `.github/workflows/deploy.yml` builds Vue, publishes `api/Exposure.Api.csproj`, and deploys both to **one Azure Static Web App**, using its managed Functions integration. The browser calls `/api/market` on the same hostname. This repository uses the Azure-generated site-specific deployment secret and a GitHub identity token. No separate Function App is needed. The AWS backend is not used by this deployment.
 
 ## Cost boundary
 
@@ -22,12 +22,12 @@ az deployment group create --resource-group btc-lens-free --template-file infra/
 
 Review the what-if before creation. The only app resource should be a Free Static Web App. Azure CLI may install Bicep or ask to install a service extension.
 
-4. In Azure Portal, open the created Static Web App. Use **Manage deployment token** to copy the token. In GitHub, open the repository's **Settings → Secrets and variables → Actions**, and create a repository secret named `AZURE_STATIC_WEB_APPS_API_TOKEN`. Paste the token there directly; do not commit it or send it in chat.
+4. In Azure Portal, open the created Static Web App. Use **Manage deployment token** to copy the token. In GitHub, open the repository's **Settings → Secrets and variables → Actions**, and create a repository secret named `AZURE_STATIC_WEB_APPS_API_TOKEN_CALM_DUNE_0B822D80F`. Paste the token there directly; do not commit it or send it in chat.
 5. In GitHub Actions, run **Verify and deploy Azure frontend and managed Functions** using **Run workflow**, or push a commit to `main`.
 6. Once the job succeeds, open the default hostname shown on the Azure resource's Overview page. Check `/api/market` directly: it should return JSON with `fetchedAt` and `securities`. Open the homepage and edit a holding amount to verify linked calculations. Confirm the resource's Hosting plan still says Free.
 
 The build includes the `dotnet-isolated:10.0` runtime configuration from `web/public/staticwebapp.config.json`. Frontend and backend have the same origin, so no separate CORS configuration or endpoint URL is needed. The existing CSP's `connect-src 'self'` permits that request.
 
-Deployment has not been run by preparing these files. Publishing the API does not make Yahoo reliable: it is a best-effort personal-research feed, and STRE still requires a manual beta or a verified separate history provider.
+The GitHub workflow publishes to the existing site when its deployment credentials are configured. Publishing the API does not make Yahoo reliable: it is a best-effort personal-research feed, and STRE still requires a manual beta or a verified separate history provider.
 
 References: [SWA plans](https://learn.microsoft.com/en-us/azure/static-web-apps/plans), [SWA pricing](https://azure.microsoft.com/en-us/pricing/details/app-service/static/), [SWA quotas](https://learn.microsoft.com/en-us/azure/static-web-apps/quotas), [managed Functions](https://learn.microsoft.com/en-us/azure/static-web-apps/apis-functions).

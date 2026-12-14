@@ -125,7 +125,7 @@ The current [GitHub Actions workflow](.github/workflows/deploy.yml) builds and d
 
 1. Push the repository to GitHub with a `main` branch.
 2. Sign in to Azure and create the Free Static Web App using [infra/main.bicep](infra/main.bicep).
-3. Copy the app's deployment token directly into the GitHub Actions repository secret `AZURE_STATIC_WEB_APPS_API_TOKEN`.
+3. Copy the app's deployment token directly into the GitHub Actions repository secret `AZURE_STATIC_WEB_APPS_API_TOKEN_CALM_DUNE_0B822D80F`.
 4. Run **Verify and deploy Azure frontend and managed Functions** in GitHub Actions.
 5. Open the Azure hostname and verify both the homepage and `/api/market`.
 
