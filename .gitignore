@@ -1,0 +1,25 @@
+node_modules/
+dist/
+bin/
+obj/
+local.settings.json
+.azure/
+.env*
+!.env.example
+web/public/market.json
+api-publish/
+
+# Local machine files and terminal recordings
+.DS_Store
+*.log
+/web/src/typescript
+
+# Credentials and private configuration
+.aws/
+.ssh/
+*.pem
+*.p12
+*.pfx
+*.key
+*.tfstate
+*.tfstate.*

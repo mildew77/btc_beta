@@ -1,0 +1,213 @@
+# BTC Lens
+
+**Compare the Bitcoin sensitivity of Strategy, Strive and their preferred shares.**
+
+BTC Lens is a Vue dashboard that translates investment amounts into estimated Bitcoin directional exposure. Change the dollar amount of any supported holding to see how much of each alternative would have similar modeled sensitivity to BTC.
+
+The frontend runs on **Vue 3 and Vite**. The primary backend uses **C# / .NET 10 Azure Functions**, deployed with the frontend to Azure Static Web Apps. A separate AWS Lambda backend and a static snapshot exporter are also included.
+
+> This is a personal research tool. Historical sensitivity is an estimate, not guaranteed leverage, a forecast or investment advice. Market data is best-effort daily history, not real-time quotes.
+
+## Features
+
+- **Linked dollar inputs:** edit one holding and update equivalent amounts across the other securities.
+- **BTC sensitivity estimates:** compare 30-, 90- and 180-calendar-day regression betas.
+- **Fit statistics:** inspect R², standard error, observation counts and actual sample dates.
+- **Preferred-share coverage:** view Strategy and Strive preferreds alongside common shares.
+- **Scenario analysis:** estimate price P&L for a hypothetical BTC move.
+- **Manual beta overrides:** explore assumptions or supply a beta when history is unavailable.
+- **Capital Structure Lab:** estimate common-share NAV amplification using BTC assets, cash, debt and all preferred liquidation claims.
+- **Explicit data states:** unavailable estimates stay unavailable; synthetic values appear only when you select **Explore demo**.
+
+## Securities
+
+| Issuer | Common shares | Preferred shares |
+| --- | --- | --- |
+| Strategy | MSTR | STRF, STRC, STRE, STRK, STRD |
+| Strive | ASST | SATA, SATS |
+
+BTC is the reference asset with a beta of **1.00×**. The catalog was checked against issuer disclosures on December 12, 2026; new issuances require a catalog update.
+
+**STRE is euro-denominated.** Its row is included, but this project has no verified automatic history mapping for its Euro MTF listing. A manual beta must represent USD return sensitivity, including currency effects.
+
+## How it works
+
+```mermaid
+flowchart LR
+    Browser[Vue dashboard] -->|GET /api/market| API[Managed Azure Function]
+    API --> Cache[One-hour instance cache]
+    Cache --> Provider[Yahoo Finance daily history]
+    API -->|Prices, betas and fit statistics| Browser
+    Browser --> Calculator[Linked dollar calculations in browser]
+```
+
+The page requests market data on load and provides a manual reload button. Editing holding amounts recalculates values in the browser without making another API request.
+
+### Exposure calculation
+
+```text
+Estimated BTC dollar exposure = holding amount × BTC beta
+Equivalent holding amount    = target BTC dollar exposure ÷ security beta
+```
+
+For example, **assuming** a security has a beta of 2.00, a $500 holding has approximately the same modeled BTC directional sensitivity as $1,000 held directly in BTC. This example is illustrative, not a current market estimate.
+
+Beta is estimated from simple daily percentage returns using an OLS regression with an intercept. The calculation requires at least 20 paired returns. Available dates are matched before calculating returns, so a Friday-to-Monday equity return is paired with the same BTC interval. Gaps longer than seven days are omitted.
+
+Missing, negative and small betas (≤0.05) do not produce an enabled positive-dollar equivalent. Amounts are displayed to the nearest cent, so rounding can slightly change exposure when a value is re-entered.
+
+### Capital Structure Lab
+
+This separate, manual model estimates:
+
+```text
+Residual common NAV = BTC asset value + cash + other net assets
+                      − debt and senior liabilities − preferred liquidation claims
+
+Common NAV amplification = BTC asset value ÷ residual common NAV
+```
+
+Enter a consistent dated snapshot, including every preferred series. STRE claims are entered in EUR millions and converted using the supplied USD-per-euro rate. A nonpositive residual NAV produces no amplification estimate.
+
+These inputs are saved in browser localStorage. They are not populated from filings and do not change the observed-beta converter.
+
+## Quick start
+
+### Prerequisites
+
+- Node.js 22 LTS and npm
+- .NET 10 SDK
+- Azure Functions Core Tools v4 for the local Azure API
+
+On macOS, install Core Tools with Homebrew:
+
+```sh
+brew tap azure/functions
+brew install azure/functions/azure-functions-core-tools@4
+func --version
+```
+
+If Homebrew stops at a tap-trust error, follow its trust instructions and rerun the installation. Trusting the tap alone does not install `func`.
+
+### Start the backend
+
+From the repository root:
+
+```sh
+npm ci --prefix web
+cp api/local.settings.example.json api/local.settings.json
+cd api
+func start --port 7071
+```
+
+Leave that terminal running. The endpoint is available at:
+
+```text
+http://localhost:7071/api/market
+```
+
+### Start the frontend
+
+In a second terminal, from the repository root:
+
+```sh
+cd web
+npm run dev
+```
+
+Open the URL printed by Vite. Its development proxy forwards `/api` requests to the local backend on port 7071.
+
+No market-data API key is required. `api/local.settings.json` is ignored by Git; keep local settings and credentials out of commits.
+
+## Deploy to Azure
+
+The current [GitHub Actions workflow](.github/workflows/deploy.yml) builds and deploys the Vue frontend and managed .NET Functions API together. Deployment runs on pushes to `main` or a manual workflow run.
+
+1. Push the repository to GitHub with a `main` branch.
+2. Sign in to Azure and create the Free Static Web App using [infra/main.bicep](infra/main.bicep).
+3. Copy the app's deployment token directly into the GitHub Actions repository secret `AZURE_STATIC_WEB_APPS_API_TOKEN`.
+4. Run **Verify and deploy Azure frontend and managed Functions** in GitHub Actions.
+5. Open the Azure hostname and verify both the homepage and `/api/market`.
+
+See the **[Azure deployment guide](infra/DEPLOY-AZURE.md)** for the commands, configuration and verification steps.
+
+The deployment builds Vue with `VITE_MARKET_URL=/api/market`. Frontend and API share a hostname, so no separate CORS configuration is needed. The workflow does not deploy the AWS backend or run scheduled snapshot updates.
+
+### Free-tier limits
+
+The infrastructure template fixes the Static Web App SKU to **Free** and creates no separate Function App, storage account, database, Application Insights or paid CDN resource.
+
+**A Free hosting plan does not guarantee an unconditional $0 bill for a live API.** Azure lists integrated Functions at Consumption rates with a free allowance. Eligibility and shared subscription usage matter. The cache reduces provider requests; it does not eliminate Function executions. GitHub Actions billing is separate, and an Azure budget is an alert rather than a hard spending cap.
+
+Review [Static Web Apps pricing](https://azure.microsoft.com/en-us/pricing/details/app-service/static/), [Functions pricing](https://azure.microsoft.com/en-us/pricing/details/functions/) and [hosting quotas](https://learn.microsoft.com/en-us/azure/static-web-apps/quotas) before deploying. For deployment without visitor-triggered backend runtime usage, use the static snapshot alternative below.
+
+## Build and verify
+
+Run from the repository root:
+
+```sh
+npm test --prefix web
+npm run build --prefix web
+dotnet run --project tests/Analytics.Tests.csproj
+dotnet build api/Exposure.Api.csproj
+```
+
+The checks cover linked dollar equivalence, unsupported betas, preferred claims, weekend alignment, known regression slopes, fit statistics, JSON field naming and missing history. First-time package restore requires access to npm and NuGet.
+
+The frontend build writes static assets to `web/dist/`. The deployment workflow separately publishes the .NET API and uploads both outputs to Azure.
+
+## Alternative backends
+
+### Static market snapshot
+
+Generate market JSON with the same .NET data service, then build Vue to read it:
+
+```sh
+dotnet run --project snapshot/Exposure.Snapshot.csproj -- web/public/market.json
+cd web
+VITE_MARKET_URL=/market.json npm run build
+```
+
+Deploy only `web/dist/` with an empty `api_location` in the deployment workflow. Regenerate and redeploy the snapshot to refresh data; the current live-API workflow does not do this automatically. Build-service charges remain separate.
+
+### AWS Lambda
+
+The [AWS Lambda guide](aws-lambda/README.md) covers the .NET 10 handler, ZIP packaging, API Gateway HTTP API / Function URL integration and sample events.
+
+```sh
+dotnet build aws-lambda/Exposure.Lambda.csproj
+dotnet run --project aws-lambda/tests/Exposure.Lambda.Tests.csproj
+```
+
+Lambda shares the provider and calculations at compile time without depending on the Azure Functions runtime. These commands do not create AWS resources.
+
+## Repository layout
+
+```text
+.
+├── web/                         Vue frontend and static hosting configuration
+├── api/                         Azure Function, shared provider and analytics
+├── aws-lambda/                  AWS Lambda handler, packaging settings and tests
+├── snapshot/                    Static market-data exporter
+├── tests/                       Frontend math and .NET analytics checks
+├── infra/                       Azure Bicep template and deployment guide
+└── .github/workflows/deploy.yml  Azure build and deployment workflow
+```
+
+## Data and model limitations
+
+- The unofficial Yahoo Finance chart endpoint can rate-limit, block requests or omit listings. It provides no availability or redistribution guarantee; public or commercial use requires reviewing data rights and choosing an appropriately licensed provider.
+- The backend requests one year of completed daily history for a fixed symbol allowlist. Current-day bars are excluded, and currency, issuer identity and price checks reject unsuitable data.
+- Each backend instance has its own one-hour cache. Cold starts and additional instances fetch their own batches. The browser does not poll automatically.
+- Returns use provider close prices as supplied, generally split-adjusted, and exclude cash dividends. Dividend yield and BTC asset coverage are different from price sensitivity to BTC.
+- Equity and BTC daily closes are not synchronized. Corporate actions, ASST's business changes, short trading histories and illiquidity can distort estimates. Check the displayed dates and sample sizes.
+- R² and conventional standard error describe the historical fit; they do not establish future performance or a robust confidence guarantee.
+- Scenario P&L is a linear BTC-only estimate. It excludes dividends, residual returns, fees, taxes and slippage. The capital-structure model also omits changing claims, dilution, conversion and market premiums.
+
+## References
+
+- [Strategy preferred-share disclosures](https://www.sec.gov/Archives/edgar/data/1050446/000105044626000020/ex42descriptionofregistere.htm)
+- [Strive treasury](https://strive.com/treasury)
+- [Strive SATS filing](https://www.sec.gov/Archives/edgar/data/1920406/000162828026066608/asst-20261021.htm)
+- [Azure managed Functions](https://learn.microsoft.com/en-us/azure/static-web-apps/apis-functions)
+- [Azure runtime configuration](https://learn.microsoft.com/en-us/azure/static-web-apps/configuration)

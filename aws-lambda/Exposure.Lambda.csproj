@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AWSProjectType>Lambda</AWSProjectType>
+    <GenerateRuntimeConfigurationFiles>true</GenerateRuntimeConfigurationFiles>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Amazon.Lambda.APIGatewayEvents" Version="3.0.1" />
+    <PackageReference Include="Amazon.Lambda.Serialization.SystemTextJson" Version="3.0.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Compile the same provider and calculations without Azure Functions dependencies. -->
+    <Compile Include="../api/Analytics.cs" Link="Shared/Analytics.cs" />
+    <Compile Include="../api/MarketDataService.cs" Link="Shared/MarketDataService.cs" />
+    <Compile Remove="tests/**/*.cs" />
+  </ItemGroup>
+</Project>
