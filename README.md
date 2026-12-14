@@ -121,7 +121,7 @@ No market-data API key is required. `api/local.settings.json` is ignored by Git;
 
 ## Deploy to Azure
 
-The current [GitHub Actions workflow](.github/workflows/deploy.yml) builds and deploys the Vue frontend and managed .NET Functions API together. Deployment runs on pushes to `main` or a manual workflow run.
+The current [GitHub Actions workflow](.github/workflows/azure-static-web-apps-calm-dune-0b822d80f.yml) builds and deploys the Vue frontend and managed .NET Functions API together. Deployment runs on pushes to `main` or a manual workflow run.
 
 1. Push the repository to GitHub with a `main` branch.
 2. Sign in to Azure and create the Free Static Web App using [infra/main.bicep](infra/main.bicep).
@@ -191,7 +191,7 @@ Lambda shares the provider and calculations at compile time without depending on
 ├── snapshot/                    Static market-data exporter
 ├── tests/                       Frontend math and .NET analytics checks
 ├── infra/                       Azure Bicep template and deployment guide
-└── .github/workflows/deploy.yml  Azure build and deployment workflow
+└── .github/workflows/azure-static-web-apps-calm-dune-0b822d80f.yml  Azure build and deployment workflow
 ```
 
 ## Data and model limitations

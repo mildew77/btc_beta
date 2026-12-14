@@ -1,6 +1,6 @@
 # Deploy Vue and .NET Functions together on Azure
 
-The current `.github/workflows/deploy.yml` builds Vue, publishes `api/Exposure.Api.csproj`, and deploys both to **one Azure Static Web App**, using its managed Functions integration. The browser calls `/api/market` on the same hostname. This repository uses the Azure-generated site-specific deployment secret and a GitHub identity token. No separate Function App is needed. The AWS backend is not used by this deployment.
+The current `.github/workflows/azure-static-web-apps-calm-dune-0b822d80f.yml` builds Vue, publishes `api/Exposure.Api.csproj`, and deploys both to **one Azure Static Web App**, using its managed Functions integration. The browser calls `/api/market` on the same hostname. This repository uses the Azure-generated site-specific deployment secret and a GitHub identity token. No separate Function App is needed. The AWS backend is not used by this deployment.
 
 ## Cost boundary
 
@@ -10,7 +10,7 @@ No separate storage, database, Application Insights, paid CDN or Function App is
 
 ## Deploy
 
-1. Put this project in a GitHub repository on branch `main`, including `.github/workflows/deploy.yml`. Never commit `api/local.settings.json` or deployment tokens. It is fine if the initial workflow fails before its deployment secret exists.
+1. Put this project in a GitHub repository on branch `main`, including `.github/workflows/azure-static-web-apps-calm-dune-0b822d80f.yml`. Never commit `api/local.settings.json` or deployment tokens. It is fine if the initial workflow fails before its deployment secret exists.
 2. Install Azure CLI if needed (`brew install azure-cli`), sign in (`az login`), and select the intended subscription (`az account set --subscription <subscription-id>`).
 3. Run from the repository root, replacing `<unique-app-name>` with your chosen app name:
 
