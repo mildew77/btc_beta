@@ -113,6 +113,26 @@ Leave that terminal running. The endpoint is available at:
 http://localhost:7071/api/market
 ```
 
+### Request market data with POST
+
+The separate Azure Function `MarketPost` accepts `POST /api/market` and calls `MarketDataService.GetSnapshot()`. No request body is required. It returns the same JSON snapshot as `GET /api/market`, including preferred dividend-adjusted regressions and their price-only comparisons.
+
+With the local Functions host running:
+
+```sh
+curl --request POST http://localhost:7071/api/market
+```
+
+In JavaScript:
+
+```js
+const response = await fetch('/api/market', { method: 'POST' })
+if (!response.ok) throw new Error(`Market request failed: ${response.status}`)
+const snapshot = await response.json()
+```
+
+The POST response uses `Cache-Control: no-store`. The shared service still uses its one-hour cache; POST does not force a new provider fetch or change stored data. This endpoint is part of the Azure backend; the AWS Lambda handler continues to accept GET only. For a deployed request, replace the local hostname with your Static Web App hostname after deploying this function.
+
 ### Start the frontend
 
 In a second terminal, from the repository root:
